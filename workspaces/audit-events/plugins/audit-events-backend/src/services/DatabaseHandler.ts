@@ -18,7 +18,7 @@ import { DatabaseService } from '@backstage/backend-plugin-api';
 import { resolvePackagePath } from '@backstage/backend-plugin-api';
 
 import {
-  AuditLogsDatabase,
+  DatabaseHandler,
   AuditEventTypePayload,
   AuditEventType,
   AuditEventPayload,
@@ -32,24 +32,23 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { AuditTypeNotFoundError } from '../types';
 
-const migrationsDir = resolvePackagePath(
-  '@internal/plugin-audit-events-backend',
-  'migrations',
-);
-
-export class DefaultAuditLogsDatabase implements AuditLogsDatabase {
+export class DefaultDatabaseHandler implements DatabaseHandler {
   constructor(private readonly client: Knex) {}
 
   static async create(
     database: DatabaseService,
-  ): Promise<DefaultAuditLogsDatabase> {
+  ): Promise<DefaultDatabaseHandler> {
     const client = await database.getClient();
+    const migrationsDir = resolvePackagePath(
+      '@internal/plugin-audit-events-backend',
+      'migrations',
+    );
     if (!database.migrations?.skip) {
       await client.migrate.latest({
         directory: migrationsDir,
       });
     }
-    return new DefaultAuditLogsDatabase(client);
+    return new DefaultDatabaseHandler(client);
   }
 
   async registerEvetType(

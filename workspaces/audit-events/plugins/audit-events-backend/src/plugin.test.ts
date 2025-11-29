@@ -13,132 +13,146 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {
-  mockCredentials,
-  startTestBackend,
-} from '@backstage/backend-test-utils';
-import { createServiceFactory } from '@backstage/backend-plugin-api';
-import { todoListServiceRef } from './services/TodoListService';
-import { auditEventsPlugin } from './plugin';
-import request from 'supertest';
-import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
-import {
-  ConflictError,
-  AuthenticationError,
-  NotAllowedError,
-} from '@backstage/errors';
 
-// TEMPLATE NOTE:
-// Plugin tests are integration tests for your plugin, ensuring that all pieces
-// work together end-to-end. You can still mock injected backend services
-// however, just like anyone who installs your plugin might replace the
-// services with their own implementations.
-describe('plugin', () => {
-  it('should create and read TODO items', async () => {
-    const { server } = await startTestBackend({
-      features: [auditEventsPlugin],
-    });
+//  * Copyright 2025 The Backstage Authors
+//  *
+//  * Licensed under the Apache License, Version 2.0 (the "License");
+//  * you may not use this file except in compliance with the License.
+//  * You may obtain a copy of the License at
+//  *
+//  *     http://www.apache.org/licenses/LICENSE-2.0
+//  *
+//  * Unless required by applicable law or agreed to in writing, software
+//  * distributed under the License is distributed on an "AS IS" BASIS,
+//  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  * See the License for the specific language governing permissions and
+//  * limitations under the License.
+//  */
+// import {
+//   mockCredentials,
+//   startTestBackend,
+// } from '@backstage/backend-test-utils';
+// import { createServiceFactory } from '@backstage/backend-plugin-api';
+// import { auditEventsPlugin } from './plugin';
+// import request from 'supertest';
+// import { catalogServiceMock } from '@backstage/plugin-catalog-node/testUtils';
+// import {
+//   ConflictError,
+//   AuthenticationError,
+//   NotAllowedError,
+// } from '@backstage/errors';
 
-    await request(server).get('/api/audit-events/todos').expect(200, {
-      items: [],
-    });
+// // TEMPLATE NOTE:
+// // Plugin tests are integration tests for your plugin, ensuring that all pieces
+// // work together end-to-end. You can still mock injected backend services
+// // however, just like anyone who installs your plugin might replace the
+// // services with their own implementations.
+// describe('plugin', () => {
+//   it('should create and read TODO items', async () => {
+//     const { server } = await startTestBackend({
+//       features: [auditEventsPlugin],
+//     });
 
-    const createRes = await request(server)
-      .post('/api/audit-events/todos')
-      .send({ title: 'My Todo' });
+//     await request(server).get('/api/audit-events/todos').expect(200, {
+//       items: [],
+//     });
 
-    expect(createRes.status).toBe(201);
-    expect(createRes.body).toEqual({
-      id: expect.any(String),
-      title: 'My Todo',
-      createdBy: mockCredentials.user().principal.userEntityRef,
-      createdAt: expect.any(String),
-    });
+//     const createRes = await request(server)
+//       .post('/api/audit-events/todos')
+//       .send({ title: 'My Todo' });
 
-    const createdTodoItem = createRes.body;
+//     expect(createRes.status).toBe(201);
+//     expect(createRes.body).toEqual({
+//       id: expect.any(String),
+//       title: 'My Todo',
+//       createdBy: mockCredentials.user().principal.userEntityRef,
+//       createdAt: expect.any(String),
+//     });
 
-    await request(server)
-      .get('/api/audit-events/todos')
-      .expect(200, {
-        items: [createdTodoItem],
-      });
+//     const createdTodoItem = createRes.body;
 
-    await request(server)
-      .get(`/api/audit-events/todos/${createdTodoItem.id}`)
-      .expect(200, createdTodoItem);
-  });
+//     await request(server)
+//       .get('/api/audit-events/todos')
+//       .expect(200, {
+//         items: [createdTodoItem],
+//       });
 
-  it('should create TODO item with catalog information', async () => {
-    const { server } = await startTestBackend({
-      features: [
-        auditEventsPlugin,
-        catalogServiceMock.factory({
-          entities: [
-            {
-              apiVersion: 'backstage.io/v1alpha1',
-              kind: 'Component',
-              metadata: {
-                name: 'my-component',
-                namespace: 'default',
-                title: 'My Component',
-              },
-              spec: {
-                type: 'service',
-                owner: 'me',
-              },
-            },
-          ],
-        }),
-      ],
-    });
+//     await request(server)
+//       .get(`/api/audit-events/todos/${createdTodoItem.id}`)
+//       .expect(200, createdTodoItem);
+//   });
 
-    const createRes = await request(server)
-      .post('/api/audit-events/todos')
-      .send({ title: 'My Todo', entityRef: 'component:default/my-component' });
+//   it('should create TODO item with catalog information', async () => {
+//     const { server } = await startTestBackend({
+//       features: [
+//         auditEventsPlugin,
+//         catalogServiceMock.factory({
+//           entities: [
+//             {
+//               apiVersion: 'backstage.io/v1alpha1',
+//               kind: 'Component',
+//               metadata: {
+//                 name: 'my-component',
+//                 namespace: 'default',
+//                 title: 'My Component',
+//               },
+//               spec: {
+//                 type: 'service',
+//                 owner: 'me',
+//               },
+//             },
+//           ],
+//         }),
+//       ],
+//     });
 
-    expect(createRes.status).toBe(201);
-    expect(createRes.body).toEqual({
-      id: expect.any(String),
-      title: '[My Component] My Todo',
-      createdBy: mockCredentials.user().principal.userEntityRef,
-      createdAt: expect.any(String),
-    });
-  });
+//     const createRes = await request(server)
+//       .post('/api/audit-events/todos')
+//       .send({ title: 'My Todo', entityRef: 'component:default/my-component' });
 
-  it('should forward errors from the TodoListService', async () => {
-    const { server } = await startTestBackend({
-      features: [
-        auditEventsPlugin,
-        createServiceFactory({
-          service: todoListServiceRef,
-          deps: {},
-          factory: () => ({
-            createTodo: jest.fn().mockRejectedValue(new ConflictError()),
-            listTodos: jest.fn().mockRejectedValue(new AuthenticationError()),
-            getTodo: jest.fn().mockRejectedValue(new NotAllowedError()),
-          }),
-        }),
-      ],
-    });
+//     expect(createRes.status).toBe(201);
+//     expect(createRes.body).toEqual({
+//       id: expect.any(String),
+//       title: '[My Component] My Todo',
+//       createdBy: mockCredentials.user().principal.userEntityRef,
+//       createdAt: expect.any(String),
+//     });
+//   });
 
-    const createRes = await request(server)
-      .post('/api/audit-events/todos')
-      .send({ title: 'My Todo', entityRef: 'component:default/my-component' });
-    expect(createRes.status).toBe(409);
-    expect(createRes.body).toMatchObject({
-      error: { name: 'ConflictError' },
-    });
+//   it('should forward errors from the TodoListService', async () => {
+//     const { server } = await startTestBackend({
+//       features: [
+//         auditEventsPlugin,
+//         createServiceFactory({
+//           service: todoListServiceRef,
+//           deps: {},
+//           factory: () => ({
+//             createTodo: jest.fn().mockRejectedValue(new ConflictError()),
+//             listTodos: jest.fn().mockRejectedValue(new AuthenticationError()),
+//             getTodo: jest.fn().mockRejectedValue(new NotAllowedError()),
+//           }),
+//         }),
+//       ],
+//     });
 
-    const listRes = await request(server).get('/api/audit-events/todos');
-    expect(listRes.status).toBe(401);
-    expect(listRes.body).toMatchObject({
-      error: { name: 'AuthenticationError' },
-    });
+//     const createRes = await request(server)
+//       .post('/api/audit-events/todos')
+//       .send({ title: 'My Todo', entityRef: 'component:default/my-component' });
+//     expect(createRes.status).toBe(409);
+//     expect(createRes.body).toMatchObject({
+//       error: { name: 'ConflictError' },
+//     });
 
-    const getRes = await request(server).get('/api/audit-events/todos/123');
-    expect(getRes.status).toBe(403);
-    expect(getRes.body).toMatchObject({
-      error: { name: 'NotAllowedError' },
-    });
-  });
-});
+//     const listRes = await request(server).get('/api/audit-events/todos');
+//     expect(listRes.status).toBe(401);
+//     expect(listRes.body).toMatchObject({
+//       error: { name: 'AuthenticationError' },
+//     });
+
+//     const getRes = await request(server).get('/api/audit-events/todos/123');
+//     expect(getRes.status).toBe(403);
+//     expect(getRes.body).toMatchObject({
+//       error: { name: 'NotAllowedError' },
+//     });
+//   });
+// });

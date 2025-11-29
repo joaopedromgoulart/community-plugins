@@ -63,7 +63,7 @@ export type GetAuditEventTypesOptions = {
   eventType?: string;
 };
 
-export interface AuditLogsDatabase {
+export interface DatabaseHandler {
   getAuditEventTypeByName(name: string): Promise<AuditEventType | undefined>;
   registerEvetType(payload: AuditEventTypePayload): Promise<AuditEventType>;
   createAuditEvent(payload: AuditEventPayload): Promise<AuditEvent>;

@@ -14,18 +14,25 @@
  * limitations under the License.
  */
 import { HttpAuthService } from '@backstage/backend-plugin-api';
-import { InputError } from '@backstage/errors';
+import {
+  InputError,
+  ConflictError,
+  AuthenticationError,
+} from '@backstage/errors';
 import { z } from 'zod';
 import express from 'express';
 import Router from 'express-promise-router';
-import { todoListServiceRef } from './services/TodoListService';
+
+import { DatabaseHandler } from './types';
+
+// import { Da}
 
 export async function createRouter({
   httpAuth,
-  todoList,
+  database,
 }: {
   httpAuth: HttpAuthService;
-  todoList: typeof todoListServiceRef.T;
+  database: DatabaseHandler;
 }): Promise<express.Router> {
   const router = Router();
   router.use(express.json());
@@ -36,31 +43,58 @@ export async function createRouter({
   //
   // If you want to define a schema for your API we recommend using Backstage's
   // OpenAPI tooling: https://backstage.io/docs/next/openapi/01-getting-started
-  const todoSchema = z.object({
-    title: z.string(),
-    entityRef: z.string().optional(),
+
+  const auditEventTypeSchema = z.object({
+    name: z.string(),
+    description: z.string(),
+    sourcePluginId: z.string(),
   });
 
-  router.post('/todos', async (req, res) => {
-    const parsed = todoSchema.safeParse(req.body);
+  router.post('/event-types', async (req, res) => {
+    const parsed = auditEventTypeSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
     }
-
-    const result = await todoList.createTodo(parsed.data, {
-      credentials: await httpAuth.credentials(req, { allow: ['user'] }),
-    });
-
-    res.status(201).json(result);
+    const eventType = await database.getAuditEventTypeByName(parsed.data.name);
+    if (
+      eventType &&
+      eventType.source_plugin_id !== parsed.data.sourcePluginId
+    ) {
+      throw new ConflictError(
+        `Event type ${parsed.data.name} already registered by another plugin, ${eventType.source_plugin_id}`,
+      );
+    } else if (eventType) {
+      res.status(200).json(eventType);
+    } else {
+      const result = await database.registerEvetType({
+        name: parsed.data.name,
+        description: parsed.data.description,
+        source_plugin_id: parsed.data.sourcePluginId,
+      });
+      res.status(201).json(result);
+    }
   });
 
-  router.get('/todos', async (_req, res) => {
-    res.json(await todoList.listTodos());
-  });
+  // router.post('/todos', async (req, res) => {
+  //   const parsed = todoSchema.safeParse(req.body);
+  //   if (!parsed.success) {
+  //     throw new InputError(parsed.error.toString());
+  //   }
 
-  router.get('/todos/:id', async (req, res) => {
-    res.json(await todoList.getTodo({ id: req.params.id }));
-  });
+  //   const result = await todoList.createTodo(parsed.data, {
+  //     credentials: await httpAuth.credentials(req, { allow: ['user'] }),
+  //   });
+
+  //   res.status(201).json(result);
+  // });
+
+  // router.get('/todos', async (_req, res) => {
+  //   res.json(await todoList.listTodos());
+  // });
+
+  // router.get('/todos/:id', async (req, res) => {
+  //   res.json(await todoList.getTodo({ id: req.params.id }));
+  // });
 
   return router;
 }

@@ -18,7 +18,7 @@ import {
   createBackendPlugin,
 } from '@backstage/backend-plugin-api';
 import { createRouter } from './router';
-import { todoListServiceRef } from './services/TodoListService';
+import { DefaultDatabaseHandler } from './services/DatabaseHandler';
 
 /**
  * auditEventsPlugin backend plugin
@@ -32,13 +32,14 @@ export const auditEventsPlugin = createBackendPlugin({
       deps: {
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
-        todoList: todoListServiceRef,
+        database: coreServices.database,
       },
-      async init({ httpAuth, httpRouter, todoList }) {
+      async init({ httpAuth, httpRouter, database }) {
+        const dbHandler = await DefaultDatabaseHandler.create(database);
         httpRouter.use(
           await createRouter({
             httpAuth,
-            todoList,
+            database: dbHandler,
           }),
         );
       },

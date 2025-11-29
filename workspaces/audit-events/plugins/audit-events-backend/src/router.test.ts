@@ -22,61 +22,94 @@ import express from 'express';
 import request from 'supertest';
 
 import { createRouter } from './router';
-import { todoListServiceRef } from './services/TodoListService';
+import { DatabaseHandler, AuditEventTypePayload } from './types';
 
-const mockTodoItem = {
-  title: 'Do the thing',
-  id: '123',
-  createdBy: mockCredentials.user().principal.userEntityRef,
-  createdAt: new Date().toISOString(),
+const mockAuditEventType: AuditEventTypePayload = {
+  name: 'test-event-type',
+  description: 'test event type description',
+  source_plugin_id: 'test-plugin',
 };
 
 // TEMPLATE NOTE:
 // Testing the router directly allows you to write a unit test that mocks the provided options.
 describe('createRouter', () => {
   let app: express.Express;
-  let todoList: jest.Mocked<typeof todoListServiceRef.T>;
+  let database: jest.Mocked<DatabaseHandler>;
 
   beforeEach(async () => {
-    todoList = {
-      createTodo: jest.fn(),
-      listTodos: jest.fn(),
-      getTodo: jest.fn(),
+    database = {
+      getAuditEventTypeByName: jest.fn(),
+      registerEvetType: jest.fn(),
+      createAuditEvent: jest.fn(),
+      getAuditEvents: jest.fn(),
+      getAuditEventTypes: jest.fn(),
     };
     const router = await createRouter({
       httpAuth: mockServices.httpAuth(),
-      todoList,
+      database,
     });
     app = express();
     app.use(router);
     app.use(mockErrorHandler());
   });
 
-  it('should create a TODO', async () => {
-    todoList.createTodo.mockResolvedValue(mockTodoItem);
+  it('should create an event type', async () => {
+    database.registerEvetType.mockResolvedValue({
+      id: '123',
+      ...mockAuditEventType,
+    });
 
-    const response = await request(app).post('/todos').send({
-      title: 'Do the thing',
+    const response = await request(app).post('/event-types').send({
+      name: mockAuditEventType.name,
+      description: mockAuditEventType.description,
+      sourcePluginId: mockAuditEventType.source_plugin_id,
     });
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual(mockTodoItem);
+    expect(response.body).toEqual({
+      id: '123',
+      ...mockAuditEventType,
+    });
   });
 
-  it('should not allow unauthenticated requests to create a TODO', async () => {
-    todoList.createTodo.mockResolvedValue(mockTodoItem);
+  it('should return 200 if the event type already exists', async () => {
+    database.getAuditEventTypeByName.mockResolvedValue({
+      id: '123',
+      ...mockAuditEventType,
+    });
 
-    // TEMPLATE NOTE:
-    // The HttpAuth mock service considers all requests to be authenticated as a
-    // mock user by default. In order to test other cases we need to explicitly
-    // pass an authorization header with mock credentials.
-    const response = await request(app)
-      .post('/todos')
-      .set('Authorization', mockCredentials.none.header())
-      .send({
-        title: 'Do the thing',
-      });
+    const response = await request(app).post('/event-types').send({
+      name: mockAuditEventType.name,
+      description: mockAuditEventType.description,
+      sourcePluginId: mockAuditEventType.source_plugin_id,
+    });
 
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id: '123',
+      ...mockAuditEventType,
+    });
+  });
+
+  it('should return 409 if the event type exists but from a different plugin', async () => {
+    database.getAuditEventTypeByName.mockResolvedValue({
+      id: '123',
+      ...mockAuditEventType,
+      source_plugin_id: 'other-plugin',
+    });
+
+    const response = await request(app).post('/event-types').send({
+      name: mockAuditEventType.name,
+      description: mockAuditEventType.description,
+      sourcePluginId: mockAuditEventType.source_plugin_id,
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      error: {
+        name: 'ConflictError',
+        message: `Event type ${mockAuditEventType.name} already registered by another plugin, other-plugin`,
+      },
+    });
   });
 });
