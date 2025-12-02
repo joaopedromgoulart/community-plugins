@@ -6,7 +6,7 @@
     "node": "20 || 22"
   },
   "scripts": {
-    "dev": "yarn workspaces foreach -A --include @backstage-community/plugin-audit-events-backend --parallel -v -i run start",
+    "dev": "yarn workspaces foreach -A --include @backstage-community/plugin-audit-events-backend --include @backstage-community/plugin-audit-events --parallel -v -i run start",
     "start": "backstage-cli repo start",
     "tsc": "tsc",
     "tsc:full": "tsc --skipLibCheck false --incremental false",

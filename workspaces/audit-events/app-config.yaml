@@ -3,7 +3,7 @@ app:
   baseUrl: http://localhost:3000
 
 backend:
-  baseUrl: http://localhost:7007
+  baseUrl: http://localhost:8080
   cors:
     origin: http://localhost:3000
     methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
@@ -13,7 +13,6 @@ backend:
       - host: localhost
 
   database:
-    pluginDivisionMode: database
     client: 'better-sqlite3'
     connection: ':memory:'
 
