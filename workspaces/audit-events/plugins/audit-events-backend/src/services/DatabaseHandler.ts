@@ -40,7 +40,7 @@ export class DefaultDatabaseHandler implements DatabaseHandler {
   ): Promise<DefaultDatabaseHandler> {
     const client = await database.getClient();
     const migrationsDir = resolvePackagePath(
-      '@internal/plugin-audit-events-backend',
+      '@backstage-community/plugin-audit-events-backend',
       'migrations',
     );
     if (!database.migrations?.skip) {

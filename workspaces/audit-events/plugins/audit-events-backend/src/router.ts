@@ -23,9 +23,7 @@ import { z } from 'zod';
 import express from 'express';
 import Router from 'express-promise-router';
 
-import { DatabaseHandler } from './types';
-
-// import { Da}
+import { DatabaseHandler, AuditTypeNotFoundError } from './types';
 
 export async function createRouter({
   httpAuth,
@@ -75,26 +73,85 @@ export async function createRouter({
     }
   });
 
-  // router.post('/todos', async (req, res) => {
-  //   const parsed = todoSchema.safeParse(req.body);
-  //   if (!parsed.success) {
-  //     throw new InputError(parsed.error.toString());
-  //   }
+  const getAuditEventTypesSchema = z.object({
+    sourcePluginId: z.string().optional(),
+    eventType: z.string().optional(),
+  });
 
-  //   const result = await todoList.createTodo(parsed.data, {
-  //     credentials: await httpAuth.credentials(req, { allow: ['user'] }),
-  //   });
+  router.get('/event-types', async (req, res) => {
+    const parsed = getAuditEventTypesSchema.safeParse(req.query);
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
+    const result = await database.getAuditEventTypes(parsed.data);
+    res.json(
+      result.map(t => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        sourcePluginId: t.source_plugin_id,
+      })),
+    );
+  });
 
-  //   res.status(201).json(result);
-  // });
+  const auditEventSchema = z.object({
+    eventType: z.string(),
+    targetEntityRef: z.string(),
+    details: z.record(z.any()).optional(),
+  });
 
-  // router.get('/todos', async (_req, res) => {
-  //   res.json(await todoList.listTodos());
-  // });
+  router.post('/events', async (req, res) => {
+    const parsed = auditEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
 
-  // router.get('/todos/:id', async (req, res) => {
-  //   res.json(await todoList.getTodo({ id: req.params.id }));
-  // });
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const actor = credentials.principal.actor?.subject;
+    if (!actor) {
+      throw new AuthenticationError(
+        'Actor not found in credentials, this endpoing can only be used by backend plugins',
+      );
+    }
+
+    try {
+      const result = await database.createAuditEvent({
+        eventType: parsed.data.eventType,
+        authorEntityRef: credentials.principal.userEntityRef,
+        targetEntityRef: parsed.data.targetEntityRef,
+        details: parsed.data.details,
+      });
+      res.status(201).json(result);
+    } catch (error) {
+      if (error instanceof AuditTypeNotFoundError) {
+        res.status(422).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  });
+
+  const getAuditEventsSchema = z.object({
+    startDate: z.string().optional(),
+    endDate: z.string().optional(),
+    eventType: z.string().optional(),
+    sourcePluginId: z.string().optional(),
+    authorEntityRef: z.string().optional(),
+    targetEntityRef: z.string().optional(),
+    pageSize: z.coerce.number().min(1).max(100).optional().default(20),
+    cursor: z.string().optional(),
+  });
+
+  router.get('/events', async (req, res) => {
+    const parsed = getAuditEventsSchema.safeParse(req.query);
+
+    if (!parsed.success) {
+      throw new InputError(parsed.error.toString());
+    }
+
+    const result = await database.getAuditEvents(parsed.data);
+    res.json(result);
+  });
 
   return router;
 }
