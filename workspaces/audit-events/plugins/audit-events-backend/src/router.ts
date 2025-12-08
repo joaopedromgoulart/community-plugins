@@ -13,24 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { HttpAuthService } from '@backstage/backend-plugin-api';
+import {
+  HttpAuthService,
+  PermissionsService,
+  BackstageCredentials,
+  BackstageUserPrincipal,
+  BackstageServicePrincipal,
+} from '@backstage/backend-plugin-api';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+
 import {
   InputError,
   ConflictError,
   AuthenticationError,
+  NotAllowedError,
 } from '@backstage/errors';
 import { z } from 'zod';
 import express from 'express';
 import Router from 'express-promise-router';
+
+import { readAuditEventsPermission } from '@backstage-community/plugin-audit-events-common';
 
 import { DatabaseHandler, AuditTypeNotFoundError } from './types';
 
 export async function createRouter({
   httpAuth,
   database,
+  permissions,
 }: {
   httpAuth: HttpAuthService;
   database: DatabaseHandler;
+  permissions: PermissionsService;
 }): Promise<express.Router> {
   const router = Router();
   router.use(express.json());
@@ -41,6 +54,22 @@ export async function createRouter({
   //
   // If you want to define a schema for your API we recommend using Backstage's
   // OpenAPI tooling: https://backstage.io/docs/next/openapi/01-getting-started
+
+  const checkCanReadAuditEvents = async (request: express.Request) => {
+    const credentials = await httpAuth.credentials(request, {
+      allow: ['user'],
+    });
+    const decisions = await permissions.authorize(
+      [{ permission: readAuditEventsPermission }],
+      {
+        credentials,
+      },
+    );
+
+    if (decisions.some(decision => decision.result === AuthorizeResult.DENY)) {
+      throw new NotAllowedError('Unauthorized');
+    }
+  };
 
   const auditEventTypeSchema = z.object({
     name: z.string(),
@@ -79,6 +108,8 @@ export async function createRouter({
   });
 
   router.get('/event-types', async (req, res) => {
+    await checkCanReadAuditEvents(req);
+
     const parsed = getAuditEventTypesSchema.safeParse(req.query);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
@@ -143,8 +174,9 @@ export async function createRouter({
   });
 
   router.get('/events', async (req, res) => {
-    const parsed = getAuditEventsSchema.safeParse(req.query);
+    await checkCanReadAuditEvents(req);
 
+    const parsed = getAuditEventsSchema.safeParse(req.query);
     if (!parsed.success) {
       throw new InputError(parsed.error.toString());
     }

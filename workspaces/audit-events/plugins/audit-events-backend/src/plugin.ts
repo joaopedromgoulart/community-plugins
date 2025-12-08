@@ -33,13 +33,15 @@ export const auditEventsPlugin = createBackendPlugin({
         httpAuth: coreServices.httpAuth,
         httpRouter: coreServices.httpRouter,
         database: coreServices.database,
+        permissions: coreServices.permissions,
       },
-      async init({ httpAuth, httpRouter, database }) {
+      async init({ httpAuth, httpRouter, database, permissions }) {
         const dbHandler = await DefaultDatabaseHandler.create(database);
         httpRouter.use(
           await createRouter({
             httpAuth,
             database: dbHandler,
+            permissions,
           }),
         );
       },

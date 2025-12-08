@@ -1549,6 +1549,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@backstage-community/plugin-audit-events-backend@workspace:plugins/audit-events-backend"
   dependencies:
+    "@backstage-community/plugin-audit-events-common": "workspace:^"
     "@backstage/backend-defaults": "npm:^0.13.1"
     "@backstage/backend-plugin-api": "npm:^1.5.0"
     "@backstage/backend-test-utils": "npm:^1.10.0"
@@ -1567,6 +1568,14 @@ __metadata:
     supertest: "npm:^6.2.4"
     uuid: "npm:^11.0.0"
     zod: "npm:^3.22.4"
+  languageName: unknown
+  linkType: soft
+
+"@backstage-community/plugin-audit-events-common@workspace:^, @backstage-community/plugin-audit-events-common@workspace:plugins/audit-events-common":
+  version: 0.0.0-use.local
+  resolution: "@backstage-community/plugin-audit-events-common@workspace:plugins/audit-events-common"
+  dependencies:
+    "@backstage/cli": "npm:^0.34.5"
   languageName: unknown
   linkType: soft
 
