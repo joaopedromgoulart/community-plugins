@@ -13,25 +13,48 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 import {
-  createPlugin,
-  createRoutableExtension,
-} from '@backstage/core-plugin-api';
+  createFrontendPlugin,
+  PageBlueprint,
+  NavItemBlueprint,
+} from '@backstage/frontend-plugin-api';
+
+import AssignmentTurnedInIcon from '@material-ui/icons/AssignmentTurnedIn';
 
 import { rootRouteRef } from './routes';
 
-export const auditEventsPlugin = createPlugin({
-  id: 'audit-events',
+// Note that these extensions aren't exported, only the plugin itself is.
+// You can export it locally for testing purposes, but don't export it from the plugin package.
+const examplePage = PageBlueprint.make({
+  params: {
+    routeRef: rootRouteRef,
+
+    // This is the default path of this page, but integrators are free to override it
+    path: '/example',
+
+    // Page extensions are always dynamically loaded using React.lazy().
+    // All of the functionality of this page is implemented in the
+    // ExamplePage component, which is a regular React component.
+    loader: () => import('./components/ExamplePage').then(m => m.examplePage()),
+  },
+});
+
+// This nav item is provided to the app.nav extension, and will by default be rendered as a sidebar item
+const exampleNavItem = NavItemBlueprint.make({
+  params: {
+    routeRef: rootRouteRef,
+    title: 'Example',
+    icon: AssignmentTurnedInIcon, // Custom SvgIcon, or one from the Material UI icon library
+  },
+});
+
+// The same plugin as above, now with the extensions added
+export const auditEventsPlugin = createFrontendPlugin({
+  pluginId: 'audit-events',
+  extensions: [examplePage, exampleNavItem],
+  // We can also make routes available to other plugins.
   routes: {
     root: rootRouteRef,
   },
 });
-
-export const AuditEventsPage = auditEventsPlugin.provide(
-  createRoutableExtension({
-    name: 'AuditEventsPage',
-    component: () =>
-      import('./components/ExampleComponent').then(m => m.ExampleComponent),
-    mountPoint: rootRouteRef,
-  }),
-);

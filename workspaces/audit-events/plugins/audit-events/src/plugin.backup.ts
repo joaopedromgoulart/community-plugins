@@ -13,4 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import '@testing-library/jest-dom';
+import {
+  createPlugin,
+  createRoutableExtension,
+} from '@backstage/core-plugin-api';
+
+// import { createFrontendPlugin } from '@backstage/frontend-plugin-api';
+import { rootRouteRef } from './routes';
+
+export const auditEventsPlugin = createPlugin({
+  id: 'audit-events',
+  routes: {
+    root: rootRouteRef,
+  },
+});
+
+export const AuditEventsPage = auditEventsPlugin.provide(
+  createRoutableExtension({
+    name: 'AuditEventsPage',
+    component: () =>
+      import('./components/ExampleComponent').then(m => m.ExampleComponent),
+    mountPoint: rootRouteRef,
+  }),
+);

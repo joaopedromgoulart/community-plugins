@@ -13,14 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { createDevApp } from '@backstage/dev-utils';
-import { auditEventsPlugin, AuditEventsPage } from '../src/plugin';
+import ReactDOM from 'react-dom';
+import { createApp } from '@backstage/frontend-defaults';
+import { auditEventsPlugin } from '../src';
+import '@backstage/ui';
 
-createDevApp()
-  .registerPlugin(auditEventsPlugin)
-  .addPage({
-    element: <AuditEventsPage />,
-    title: 'Root Page',
-    path: '/audit-events',
-  })
-  .render();
+// Create your app instance
+const app = createApp({
+  // Custom features such as plugins can be installed explicitly, but they are usually
+  // auto-discovered, unless `app.packages` is customized in `app-config.yaml`.
+  features: [auditEventsPlugin],
+});
+
+// This creates a React element that renders the entire app
+const root = app.createRoot();
+
+// Just like any other React we need a root element. No server side rendering is used.
+const rootEl = document.getElementById('root')!;
+
+ReactDOM.createRoot(rootEl).render(root);

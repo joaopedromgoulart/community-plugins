@@ -13,10 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { auditEventsPlugin } from './plugin';
+// import { useApi } from '@backstage/frontend-plugin-api';
+// import { exampleApiRef } from '../api';
 
-describe('audit-events', () => {
-  it('should export plugin', () => {
-    expect(auditEventsPlugin).toBeDefined();
-  });
-});
+export const examplePage = () => {
+  // const exampleApi = useApi(exampleApiRef);
+
+  return (
+    <div>
+      <h1>Example Page</h1>
+      {/* <p>Example: {exampleApi.getExample().example}</p> */}
+    </div>
+  );
+};
